@@ -10,6 +10,7 @@ import type {
   StartSessionResponse,
 } from '@power-quiz/shared';
 import { useAuth } from '../auth/AuthProvider';
+import { downloadFile } from './download';
 
 export class ApiError extends Error {
   constructor(
@@ -70,14 +71,7 @@ export function createApi(getToken: () => Promise<string>) {
       const response = await send('GET', `/api/sessions/${id}/results.csv`);
       const disposition = response.headers.get('Content-Disposition') ?? '';
       const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'power-quiz-results.csv';
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(await response.blob(), filename);
     },
   };
 }

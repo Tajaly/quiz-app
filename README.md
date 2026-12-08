@@ -105,6 +105,12 @@ the key to it. Clearing site data, changing browsers or closing a private-browsi
 There is no account recovery or cross-device sync in guest mode. If browser storage is unavailable, hosting
 shows an error rather than silently creating a temporary workspace.
 
+To back up or share quizzes, choose **Export** on a quiz card or **Export all** on the host dashboard.
+The JSON file contains one quiz object or a list of quizzes, including questions, answer keys and time
+limits. It does not contain your host key or race results. In the destination workspace, choose
+**Import JSON** and select the file. Imports create new quizzes without replacing existing ones. If any
+quiz in the file is invalid, none are imported.
+
 ## Scripts
 
 | Command             | What it does                                                                  |

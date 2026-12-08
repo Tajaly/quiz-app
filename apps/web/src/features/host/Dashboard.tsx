@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import type { QuizSummary } from '@power-quiz/shared';
 import { Button } from '../../design/Button';
 import { Badge, Heading, Notice, Panel } from '../../design/Panel';
 import { Icon, Kart } from '../../design/sprites/Sprites';
 import { Spinner } from '../../design/Widgets';
+import { useApi } from '../../lib/api';
 import { formatDateTime, formatPin } from '../../lib/format';
 import {
+  queryKeys,
   useDeleteQuiz,
   useDuplicateQuiz,
   useLiveSessions,
@@ -14,6 +17,7 @@ import {
   useSaveQuiz,
   useStartSession,
 } from '../../lib/queries';
+import { exportQuizFile, importQuizFile } from './quizFiles';
 import { sampleQuiz } from './sampleQuiz';
 
 const PHASE_LABELS: Record<string, string> = {
@@ -50,6 +54,30 @@ function LiveRaces() {
         ))}
       </ul>
     </Panel>
+  );
+}
+
+function ExportButton({ quiz }: { quiz?: QuizSummary }) {
+  const api = useApi();
+  const download = useMutation({ mutationFn: () => exportQuizFile(api, quiz?.id) });
+  return (
+    <>
+      <Button
+        size={quiz ? 'sm' : 'md'}
+        variant="ghost"
+        icon="download"
+        aria-label={quiz ? `Export ${quiz.title} as JSON` : undefined}
+        onClick={() => download.mutate()}
+        disabled={download.isPending}
+      >
+        {download.isPending ? 'Exporting…' : quiz ? 'Export' : 'Export all'}
+      </Button>
+      {download.isError && (
+        <Notice tone="error" className="basis-full">
+          Could not export: {download.error.message}
+        </Notice>
+      )}
+    </>
   );
 }
 
@@ -109,6 +137,7 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
         >
           Copy
         </Button>
+        <ExportButton quiz={quiz} />
         <Button
           size="sm"
           variant="ghost"
@@ -130,12 +159,35 @@ export function Dashboard() {
   const quizzes = useQuizzes();
   const save = useSaveQuiz();
   const navigate = useNavigate();
+  const api = useApi();
+  const client = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const upload = useMutation({
+    mutationFn: (file: File) => importQuizFile(file, api.createQuiz),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.quizzes, exact: true }),
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Heading className="text-4xl sm:text-5xl">Your quizzes</Heading>
         <div className="flex flex-wrap gap-1">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            aria-label="Quiz JSON file"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) upload.mutate(file);
+            }}
+          />
+          <Button variant="secondary" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
+            {upload.isPending ? 'Importing…' : 'Import JSON'}
+          </Button>
+          {!!quizzes.data?.length && <ExportButton />}
           <Button
             variant="secondary"
             icon="star"
@@ -149,6 +201,13 @@ export function Dashboard() {
           </Button>
         </div>
       </div>
+
+      {upload.isError && <Notice tone="error">Could not import: {upload.error.message}</Notice>}
+      {upload.isSuccess && (
+        <Notice tone="success">
+          Imported {upload.data} {upload.data === 1 ? 'quiz' : 'quizzes'} into your workspace.
+        </Notice>
+      )}
 
       <LiveRaces />
 
