@@ -5,7 +5,9 @@ import { Button } from '../../design/Button';
 import { Badge, Heading, Notice, Panel } from '../../design/Panel';
 import { Icon, Kart } from '../../design/sprites/Sprites';
 import { Spinner } from '../../design/Widgets';
+import { localizeApiError } from '../../lib/api';
 import { formatDateTime, formatPin } from '../../lib/format';
+import { useTranslation } from '../../lib/i18n';
 import {
   useDeleteQuiz,
   useDuplicateQuiz,
@@ -29,9 +31,10 @@ const PHASE_LABELS: Record<string, string> = {
 function LiveRaces() {
   const live = useLiveSessions();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   if (!live.data?.length) return null;
   return (
-    <Panel title="Live now">
+    <Panel title={t('Live now')}>
       <ul className="grid gap-2">
         {live.data.map((race) => (
           <li
@@ -41,10 +44,12 @@ function LiveRaces() {
             <span className="h-3 w-3 animate-blink rounded-full bg-leaf" aria-hidden />
             <span className="flex-1 text-lg font-bold">{race.quizTitle}</span>
             <Badge>PIN {formatPin(race.pin)}</Badge>
-            <Badge>{race.playerCount} racers</Badge>
-            <Badge>{PHASE_LABELS[race.phase] ?? race.phase}</Badge>
+            <Badge>
+              {race.playerCount === 1 ? t('1 racer') : t('{count} racers', { count: race.playerCount })}
+            </Badge>
+            <Badge>{t(PHASE_LABELS[race.phase] ?? race.phase)}</Badge>
             <Button size="sm" icon="fullscreen" onClick={() => navigate(`/host/live/${race.sessionId}`)}>
-              Open big screen
+              {t('Open big screen')}
             </Button>
           </li>
         ))}
@@ -55,6 +60,7 @@ function LiveRaces() {
 
 function QuizCard({ quiz }: { quiz: QuizSummary }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const start = useStartSession();
   const duplicate = useDuplicateQuiz();
   const remove = useDeleteQuiz();
@@ -64,7 +70,7 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
     setError(null);
     start.mutate(quiz.id, {
       onSuccess: ({ sessionId }) => navigate(`/host/live/${sessionId}`),
-      onError: (startError) => setError(startError.message),
+      onError: (startError) => setError(localizeApiError(startError, 'Starting failed.')),
     });
   };
 
@@ -78,10 +84,12 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
         </div>
       </div>
       <p className="text-sm text-mist">
-        {quiz.questionCount} {quiz.questionCount === 1 ? 'question' : 'questions'} · updated{' '}
+        {quiz.questionCount === 1
+          ? `1 ${t('question')}`
+          : `${quiz.questionCount} ${t('questions')}`} · {t('updated')}{' '}
         {formatDateTime(quiz.updatedAt)}
       </p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error">{t(error)}</Notice>}
       <div className="mt-auto flex flex-wrap gap-1">
         <Button
           size="sm"
@@ -89,7 +97,7 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
           onClick={startRace}
           disabled={start.isPending || quiz.questionCount === 0}
         >
-          {start.isPending ? 'Starting…' : 'Start race'}
+          {start.isPending ? t('Starting…') : t('Start race')}
         </Button>
         <Button
           size="sm"
@@ -97,29 +105,34 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
           icon="pencil"
           onClick={() => navigate(`/host/quizzes/${quiz.id}`)}
         >
-          Edit
+          {t('Edit')}
         </Button>
         <Button
           size="sm"
           variant="secondary"
           icon="copy"
-          aria-label={`Duplicate ${quiz.title}`}
+          aria-label={t('Duplicate {title}', { title: quiz.title })}
           onClick={() => duplicate.mutate(quiz.id)}
           disabled={duplicate.isPending}
         >
-          Copy
+          {t('Copy')}
         </Button>
         <Button
           size="sm"
           variant="ghost"
           icon="trash"
-          aria-label={`Delete ${quiz.title}`}
+          aria-label={t('Delete {title}', { title: quiz.title })}
           onClick={() => {
-            if (window.confirm(`Delete “${quiz.title}”? Past race results are kept.`)) remove.mutate(quiz.id);
+            if (
+              window.confirm(
+                t('Delete “{title}”? Past race results are kept.', { title: quiz.title }),
+              )
+            )
+              remove.mutate(quiz.id);
           }}
           disabled={remove.isPending}
         >
-          Delete
+          {t('Delete')}
         </Button>
       </div>
     </li>
@@ -130,11 +143,12 @@ export function Dashboard() {
   const quizzes = useQuizzes();
   const save = useSaveQuiz();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Heading className="text-4xl sm:text-5xl">Your quizzes</Heading>
+        <Heading className="text-4xl sm:text-5xl">{t('Your quizzes')}</Heading>
         <div className="flex flex-wrap gap-1">
           <Button
             variant="secondary"
@@ -142,10 +156,10 @@ export function Dashboard() {
             disabled={save.isPending}
             onClick={() => save.mutate({ input: sampleQuiz() })}
           >
-            Add sample quiz
+            {t('Add sample quiz')}
           </Button>
           <Button icon="plus" onClick={() => navigate('/host/quizzes/new')}>
-            New quiz
+            {t('New quiz')}
           </Button>
         </div>
       </div>
@@ -155,20 +169,24 @@ export function Dashboard() {
       {quizzes.isPending ? (
         <Spinner />
       ) : quizzes.isError ? (
-        <Notice tone="error">Could not load your quizzes: {quizzes.error.message}</Notice>
+        <Notice tone="error">
+          {t('Could not load your quizzes: {error}', {
+            error: localizeApiError(quizzes.error, 'Loading failed.'),
+          })}
+        </Notice>
       ) : quizzes.data.length === 0 ? (
         <Panel className="flex flex-col items-center gap-4 py-10 text-center">
           <Kart kart={{ model: 'classic', color: 'yellow' }} scale={6} className="animate-bob" />
-          <p className="font-display text-3xl font-bold text-sky-dark">The garage is empty</p>
+          <p className="font-display text-3xl font-bold text-sky-dark">{t('The garage is empty')}</p>
           <p className="max-w-md text-lg text-mist">
-            Create your first quiz, or add the sample quiz to take Power Quiz for a test drive.
+            {t('Create your first quiz, or add the sample quiz to take Power Quiz for a test drive.')}
           </p>
           <div className="flex flex-wrap justify-center gap-1">
             <Button icon="plus" onClick={() => navigate('/host/quizzes/new')}>
-              New quiz
+              {t('New quiz')}
             </Button>
             <Button variant="secondary" icon="star" onClick={() => save.mutate({ input: sampleQuiz() })}>
-              Add sample quiz
+              {t('Add sample quiz')}
             </Button>
           </div>
         </Panel>
@@ -181,9 +199,9 @@ export function Dashboard() {
       )}
 
       <p className="text-center text-sm text-mist">
-        Looking for results of earlier races?{' '}
+        {t('Looking for results of earlier races?')}{' '}
         <Link to="/host/history" className="text-sky underline underline-offset-4">
-          Open past races
+          {t('Open past races')}
         </Link>
       </p>
     </div>

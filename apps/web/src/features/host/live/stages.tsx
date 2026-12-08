@@ -15,6 +15,7 @@ import { DogReferee, Icon, Kart } from '../../../design/sprites/Sprites';
 import { Confetti, TimerBar, TrafficLight, lightStateFor } from '../../../design/Widgets';
 import { cx } from '../../../lib/cx';
 import { formatPin, formatPoints, formatSeconds, percent } from '../../../lib/format';
+import { useTranslation } from '../../../lib/i18n';
 import { useRemainingMs, type Timed } from '../../../lib/socket';
 import { useSound } from '../../../sound/useSound';
 
@@ -34,11 +35,12 @@ function lobbyGridSize(count: number) {
 }
 
 export function LobbyStage({ view, onKick }: { view: HostView; onKick: (player: PlayerPublic) => void }) {
+  const { t } = useTranslation();
   const gridSize = lobbyGridSize(view.players.length);
   return (
     <div className="grid min-h-0 gap-5 lg:h-full lg:grid-cols-[minmax(340px,2fr)_3fr]">
       <section className="game-panel flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="font-display text-3xl font-bold text-ink">Scan to join the race</h1>
+        <h1 className="font-display text-3xl font-bold text-ink">{t('Scan to join the race')}</h1>
         <div className="rounded-2xl bg-surface p-4">
           <QRCodeSVG
             value={joinUrl(view.pin)}
@@ -47,14 +49,14 @@ export function LobbyStage({ view, onKick }: { view: HostView; onKick: (player: 
             marginSize={0}
             fgColor="#19354d"
             bgColor="#ffffff"
-            title="QR code to join the race"
+            title={t('QR code to join the race')}
             className="h-auto w-[min(34vh,28vw)] min-w-36 max-w-full"
           />
         </div>
         <p className="max-w-full break-words text-base text-mist">
-          or open <strong className="text-sky-dark">{window.location.host}/join</strong>
+          {t('or open')} <strong className="text-sky-dark">{window.location.host}/join</strong>
         </p>
-        <p className="mt-2 font-pixel text-sm text-mist">Race PIN</p>
+        <p className="mt-2 font-pixel text-sm text-mist">{t('Race PIN')}</p>
         <p
           className="max-w-full rounded-xl bg-sun-soft px-3 py-4 font-pixel text-[clamp(1.7rem,4vw,4.2rem)] text-ink"
           data-testid="race-pin"
@@ -65,19 +67,19 @@ export function LobbyStage({ view, onKick }: { view: HostView; onKick: (player: 
 
       <section className="game-panel flex min-h-72 min-w-0 flex-col p-5 lg:min-h-0">
         <header className="mb-3 flex items-center justify-between gap-4">
-          <h2 className="font-display text-3xl font-bold">Starting grid</h2>
+          <h2 className="font-display text-3xl font-bold">{t('Starting grid')}</h2>
           <span
             className="shrink-0 rounded-full bg-lime-soft px-3 py-2 text-sm font-bold text-leaf"
             data-testid="racer-count"
           >
-            {view.playerCount} {view.playerCount === 1 ? 'racer' : 'racers'}
+            {t(view.playerCount === 1 ? '{count} racer' : '{count} racers', { count: view.playerCount })}
           </span>
         </header>
-        {view.locked && <Notice className="mb-3">Race locked – nobody new can join.</Notice>}
+        {view.locked && <Notice className="mb-3">{t('Race locked – nobody new can join.')}</Notice>}
         {view.players.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 py-4 text-mist">
             <RaceScene className="max-w-xl" />
-            <p className="text-xl font-semibold">Waiting for racers…</p>
+            <p className="text-xl font-semibold">{t('Waiting for racers…')}</p>
           </div>
         ) : (
           <ul className={cx('grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto p-1', gridSize.columns)}>
@@ -99,8 +101,8 @@ export function LobbyStage({ view, onKick }: { view: HostView; onKick: (player: 
                 <button
                   type="button"
                   onClick={() => onKick(player)}
-                  aria-label={`Remove ${player.nickname}`}
-                  title={`Remove ${player.nickname}`}
+                  aria-label={t('Remove {name}', { name: player.nickname })}
+                  title={t('Remove {name}', { name: player.nickname })}
                   className="absolute right-1 top-1 flex min-h-9 min-w-9 items-center justify-center rounded-lg bg-flame-soft p-2 text-flame-dark opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
                 >
                   <Icon name="cross" size={1.2} />
@@ -118,6 +120,7 @@ export function LobbyStage({ view, onKick }: { view: HostView; onKick: (player: 
 // ---- Countdown & question ----------------------------------------------------------
 
 export function CountdownStage({ timed }: { timed: Timed<HostView> }) {
+  const { t } = useTranslation();
   const { view } = timed;
   const remaining = useRemainingMs(view.countdown, timed.receivedAt);
   const state = lightStateFor(remaining);
@@ -130,7 +133,7 @@ export function CountdownStage({ timed }: { timed: Timed<HostView> }) {
       <div className="flex max-w-full flex-wrap items-center justify-center gap-4">
         <DogReferee className="w-20 sm:w-28" />
         <p className="font-pixel text-lg text-mist">
-          Question {view.questionIndex + 1} of {view.questionCount}
+          {t('Question {current} of {total}', { current: view.questionIndex + 1, total: view.questionCount })}
         </p>
       </div>
       <TrafficLight state={state} />
@@ -142,6 +145,7 @@ export function CountdownStage({ timed }: { timed: Timed<HostView> }) {
 }
 
 export function AnswerGrid({ question, reveal }: { question: QuestionPublic; reveal?: McReveal }) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {question.options?.map((option, index) => {
@@ -160,7 +164,7 @@ export function AnswerGrid({ question, reveal }: { question: QuestionPublic; rev
           >
             <Icon name={style.icon} size={3.5} />
             <span className="flex-1 break-words">{option.text}</span>
-            {correct && <Icon name="check" size={4} title="Correct answer" />}
+            {correct && <Icon name="check" size={4} title={t('Correct answer')} />}
           </div>
         );
       })}
@@ -169,6 +173,7 @@ export function AnswerGrid({ question, reveal }: { question: QuestionPublic; rev
 }
 
 export function QuestionStage({ timed }: { timed: Timed<HostView> }) {
+  const { t } = useTranslation();
   const { view } = timed;
   const remaining = useRemainingMs(view.timer, timed.receivedAt);
   const question = view.question;
@@ -177,7 +182,7 @@ export function QuestionStage({ timed }: { timed: Timed<HostView> }) {
     <div className="flex h-full flex-col gap-4">
       <div className="flex items-center gap-4">
         <span className="whitespace-nowrap font-pixel text-sm text-mist">
-          Q {view.questionIndex + 1}/{view.questionCount}
+          {t('Q {current}/{total}', { current: view.questionIndex + 1, total: view.questionCount })}
         </span>
         {view.timer && <TimerBar remainingMs={remaining} totalMs={view.timer.totalMs} className="flex-1" />}
       </div>
@@ -189,13 +194,17 @@ export function QuestionStage({ timed }: { timed: Timed<HostView> }) {
           <span className="font-display text-8xl font-bold text-sky-dark" data-testid="answered-count">
             {view.answeredCount}
           </span>
-          <span className="font-pixel text-xs text-mist">of {view.connectedCount} answered</span>
+          <span className="font-pixel text-xs text-mist">
+            {t('of {count} answered', { count: view.connectedCount })}
+          </span>
         </div>
       </div>
       {question.type === 'mc' ? (
         <AnswerGrid question={question} />
       ) : (
-        <p className="pb-4 text-center text-xl font-bold text-sky-dark">Type your answer on your phone!</p>
+        <p className="pb-4 text-center text-xl font-bold text-sky-dark">
+          {t('Type your answer on your phone!')}
+        </p>
       )}
     </div>
   );
@@ -212,16 +221,17 @@ function OpenAnswerWall({
   reveal: OpenReveal;
   onHide: (playerId: string, hidden: boolean) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-3xl font-bold leading-tight xl:text-4xl">{view.question?.text}</h2>
         <span className="whitespace-nowrap font-pixel text-sm text-mist">
-          {reveal.answeredCount} of {reveal.playerCount} answered
+          {t('{answered} of {total} answered', { answered: reveal.answeredCount, total: reveal.playerCount })}
         </span>
       </div>
       {reveal.answers.length === 0 ? (
-        <p className="m-auto font-pixel text-lg text-mist">No answers this time</p>
+        <p className="m-auto font-pixel text-lg text-mist">{t('No answers this time')}</p>
       ) : (
         <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-3 overflow-y-auto p-1">
           {reveal.answers.map((answer, index) => (
@@ -232,7 +242,7 @@ function OpenAnswerWall({
             >
               <p className="min-w-0 flex-1 break-words text-3xl font-bold leading-snug">
                 {answer.hidden ? (
-                  <span className="text-lg italic text-mist">Hidden by host</span>
+                  <span className="text-lg italic text-mist">{t('Hidden by host')}</span>
                 ) : (
                   answer.text
                 )}
@@ -240,8 +250,10 @@ function OpenAnswerWall({
               <button
                 type="button"
                 onClick={() => onHide(answer.playerId, !answer.hidden)}
-                aria-label={answer.hidden ? `Show answer “${answer.text}”` : `Hide answer “${answer.text}”`}
-                title={answer.hidden ? 'Show answer' : 'Hide answer'}
+                aria-label={
+                  answer.hidden ? t('Show answer') : t('Hide answer “{answer}”', { answer: answer.text })
+                }
+                title={t(answer.hidden ? 'Show answer' : 'Hide answer')}
                 className="shrink-0 rounded-lg p-2 text-mist transition-colors hover:bg-sky-soft hover:text-ink"
               >
                 <Icon name={answer.hidden ? 'eye' : 'eyeOff'} size={2} />
@@ -261,6 +273,7 @@ export function RevealStage({
   view: HostView;
   onHide: (playerId: string, hidden: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const reveal = view.reveal;
   const question = view.question;
   if (!reveal || !question) return null;
@@ -303,14 +316,14 @@ export function RevealStage({
       <AnswerGrid question={question} reveal={reveal} />
       <p className="flex flex-wrap justify-center gap-x-8 gap-y-1 pb-1 text-xl text-mist">
         <span>
-          <strong className="text-ink">{percent(reveal.correctCount, reveal.answeredCount)}%</strong> correct
+          {t('{percent}% correct', { percent: percent(reveal.correctCount, reveal.answeredCount) })}
         </span>
         <span>
-          <strong className="text-ink">{reveal.answeredCount}</strong> of {reveal.playerCount} answered
+          {t('{answered} of {total} answered', { answered: reveal.answeredCount, total: reveal.playerCount })}
         </span>
         {reveal.avgResponseMs !== null && (
           <span>
-            avg <strong className="text-ink">{formatSeconds(reveal.avgResponseMs)}</strong>
+            {t('avg {time}', { time: formatSeconds(reveal.avgResponseMs) })}
           </span>
         )}
       </p>
@@ -321,6 +334,7 @@ export function RevealStage({
 // ---- Scoreboard ------------------------------------------------------------------------
 
 export function ScoreboardStage({ view }: { view: HostView }) {
+  const { t } = useTranslation();
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setMoved(true), 200);
@@ -333,9 +347,12 @@ export function ScoreboardStage({ view }: { view: HostView }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h2 className="font-display text-4xl font-bold text-ink xl:text-5xl">Standings</h2>
+        <h2 className="font-display text-4xl font-bold text-ink xl:text-5xl">{t('Standings')}</h2>
         <span className="font-pixel text-sm text-mist">
-          after question {view.questionIndex + 1} of {view.questionCount}
+          {t('after question {current} of {total}', {
+            current: view.questionIndex + 1,
+            total: view.questionCount,
+          })}
         </span>
       </div>
       <ol className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-2">
@@ -363,7 +380,7 @@ export function ScoreboardStage({ view }: { view: HostView }) {
                 <p className="flex items-center gap-2 truncate text-2xl font-bold">
                   <span className="truncate">{entry.nickname}</span>
                   {climbed && (
-                    <Icon name="arrowUp" size={1.8} className="shrink-0 text-leaf" title="Moved up" />
+                    <Icon name="arrowUp" size={1.8} className="shrink-0 text-leaf" title={t('Moved up')} />
                   )}
                 </p>
                 <p className="font-pixel text-sm">
@@ -381,7 +398,7 @@ export function ScoreboardStage({ view }: { view: HostView }) {
       </ol>
       {board.totalPlayers > board.entries.length && (
         <p className="text-center text-lg text-mist">
-          + {board.totalPlayers - board.entries.length} more racers chasing the leaders
+          {t('+ {count} more racers chasing the leaders', { count: board.totalPlayers - board.entries.length })}
         </p>
       )}
     </div>
@@ -397,6 +414,7 @@ const PODIUM = {
 } as const;
 
 function PodiumStep({ player, place }: { player: RankedPlayer | undefined; place: 1 | 2 | 3 }) {
+  const { t } = useTranslation();
   const step = PODIUM[place];
   if (!player) return <div className="w-[clamp(76px,15vw,230px)]" />;
   return (
@@ -405,7 +423,7 @@ function PodiumStep({ player, place }: { player: RankedPlayer | undefined; place
       style={{ animationDelay: `${step.delay}s` }}
       data-testid={`podium-${place}`}
     >
-      {place === 1 && <Icon name="crown" size={5} className="animate-bob text-sun" title="Winner" />}
+      {place === 1 && <Icon name="crown" size={5} className="animate-bob text-sun" title={t('Winner')} />}
       <Kart kart={player.kart} scale={step.scale} className="h-auto max-w-full" title={false} />
       <p className="w-full truncate text-center text-base font-bold sm:text-2xl">{player.nickname}</p>
       <p className="font-pixel text-[10px] text-sun-dark sm:text-sm">{formatPoints(player.score)}</p>
@@ -423,6 +441,7 @@ function PodiumStep({ player, place }: { player: RankedPlayer | undefined; place
 }
 
 export function FinalStage({ view }: { view: HostView }) {
+  const { t } = useTranslation();
   const final = view.final;
   if (!final) return null;
   const [first, second, third] = final.ranking;
@@ -432,7 +451,7 @@ export function FinalStage({ view }: { view: HostView }) {
       <section className="flex flex-col items-center justify-end gap-4">
         <div className="flex animate-pop items-center gap-4">
           <Icon name="trophy" size={6} className="hidden text-sun sm:block" />
-          <h2 className="font-display text-5xl font-bold text-ink xl:text-7xl">Podium</h2>
+          <h2 className="font-display text-5xl font-bold text-ink xl:text-7xl">{t('Podium')}</h2>
           <DogReferee pose="finish" className="w-20 sm:w-28" />
         </div>
         <div className="flex items-end justify-center gap-2 sm:gap-4">
@@ -444,10 +463,12 @@ export function FinalStage({ view }: { view: HostView }) {
       <section
         className="game-panel flex min-h-0 min-w-0 animate-rise flex-col p-4"
         style={{ animationDelay: '2.6s' }}
-        aria-label="Hitlist"
+        aria-label={t('Hitlist')}
       >
         <h3 className="mb-3 font-display text-2xl font-bold text-ink">
-          Hitlist · {final.totalPlayers} racers
+          {t(final.totalPlayers === 1 ? 'Hitlist · {count} racer' : 'Hitlist · {count} racers', {
+            count: final.totalPlayers,
+          })}
         </h3>
         <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
           {final.ranking.map((player) => (
@@ -461,7 +482,9 @@ export function FinalStage({ view }: { view: HostView }) {
               <span className="w-7 shrink-0 font-pixel text-xs">{player.rank}.</span>
               <Kart kart={player.kart} scale={1.5} title={false} />
               <span className="min-w-0 flex-1 truncate text-lg font-bold">{player.nickname}</span>
-              <span className="hidden text-sm text-mist sm:inline">{player.correctCount} correct</span>
+              <span className="hidden text-sm text-mist sm:inline">
+                {t('{count} correct', { count: player.correctCount })}
+              </span>
               <span className="w-20 shrink-0 text-right font-pixel text-xs">
                 {formatPoints(player.score)}
               </span>

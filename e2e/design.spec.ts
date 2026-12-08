@@ -49,6 +49,8 @@ test('PIN entry keeps visible keyboard focus and clear validation', async ({ pag
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Colour theme' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Language' })).toBeFocused();
+  await page.keyboard.press('Tab');
   const pin = page.getByLabel('Race PIN');
   await expect(pin).toBeFocused();
   const focus = await pin.evaluate((input) => ({

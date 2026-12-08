@@ -8,6 +8,7 @@ import { Logo, Spinner } from '../../../design/Widgets';
 import { ThemeSelect } from '../../../design/ThemeSelect';
 import { cx } from '../../../lib/cx';
 import { formatPin } from '../../../lib/format';
+import { useTranslation } from '../../../lib/i18n';
 import { useSound } from '../../../sound/useSound';
 import type { MusicTrack } from '../../../sound/audio';
 import { MessageScreen } from '../../landing/NotFound';
@@ -98,6 +99,7 @@ function toggleFullscreen() {
 }
 
 function LiveScreen({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslation();
   const host = useHostSession(sessionId);
   const sound = useSound();
   const navigate = useNavigate();
@@ -158,16 +160,17 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
   }, [view, host]);
 
   const endRace = useCallback(() => {
-    if (window.confirm('End the race now? Results so far are saved and everyone sees the final standings.')) {
+    if (window.confirm(t('End the race now? Results so far are saved and everyone sees the final standings.'))) {
       void host.end();
     }
-  }, [host]);
+  }, [host, t]);
 
   const kick = useCallback(
     (player: PlayerPublic) => {
-      if (window.confirm(`Remove ${player.nickname} from the race?`)) void host.kick(player.id);
+      if (window.confirm(t('Remove {name} from the race?', { name: player.nickname })))
+        void host.kick(player.id);
     },
-    [host],
+    [host, t],
   );
 
   useEffect(() => {
@@ -204,18 +207,18 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
       return (
         <MessageScreen
           icon="lock"
-          title="Can’t open this race"
+          title={t('Can’t open this race')}
           action={
             <Link to="/host" className="font-pixel text-xs text-sky underline underline-offset-4">
-              Back to your quizzes
+              {t('Back to your quizzes')}
             </Link>
           }
         >
-          {host.error ?? 'This race does not exist anymore.'}
+          {t(host.error ?? 'This race does not exist anymore.')}
         </MessageScreen>
       );
     }
-    return <Spinner className="min-h-dvh" label="Connecting to the race…" />;
+    return <Spinner className="min-h-dvh" label={t('Connecting to the race…')} />;
   }
 
   const action = primaryAction(view);
@@ -231,7 +234,7 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
             {window.location.host}/join · PIN <span className="text-sky-dark">{formatPin(view.pin)}</span>
           </span>
         )}
-        <span className="flex items-center gap-2 font-pixel text-xs" title="Racers">
+        <span className="flex items-center gap-2 font-pixel text-xs" title={t('Racers')}>
           <Icon name="user" size={1.6} /> {view.playerCount}
         </span>
         <div className="flex items-center">
@@ -239,21 +242,21 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
           {view.phase !== 'ended' && (
             <TopButton
               icon={view.locked ? 'lock' : 'unlock'}
-              label={view.locked ? 'Unlock race (L)' : 'Lock race (L)'}
+              label={t(view.locked ? 'Unlock race (L)' : 'Lock race (L)')}
               pressed={view.locked}
               onClick={toggleLock}
             />
           )}
           <TopButton
             icon={sound.muted ? 'mute' : 'speaker'}
-            label={sound.muted ? 'Unmute (M)' : 'Mute (M)'}
+            label={t(sound.muted ? 'Unmute (M)' : 'Mute (M)')}
             pressed={sound.muted}
             onClick={toggleMuted}
           />
-          <TopButton icon="fullscreen" label="Fullscreen (F)" onClick={toggleFullscreen} />
+          <TopButton icon="fullscreen" label={t('Fullscreen (F)')} onClick={toggleFullscreen} />
           {view.phase !== 'ended' && (
             <Button variant="ghost" size="sm" icon="stop" onClick={endRace}>
-              End race
+              {t('End race')}
             </Button>
           )}
         </div>
@@ -261,7 +264,7 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
 
       {host.connection === 'offline' && (
         <p role="status" className="bg-flame-soft px-4 py-2 text-center font-bold text-flame-dark">
-          Connection lost – reconnecting… The race keeps running on the server.
+          {t('Connection lost – reconnecting… The race keeps running on the server.')}
         </p>
       )}
       {host.error && host.connection !== 'denied' && (
@@ -269,13 +272,23 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
           role="alert"
           className="flex items-center justify-center gap-4 bg-flame-soft px-4 py-2 font-bold text-flame-dark"
         >
-          <span>{host.error}</span>
+          <span>{t(host.error)}</span>
           <button type="button" onClick={host.clearError} className="underline">
-            Dismiss
+            {t('Dismiss')}
           </button>
         </div>
       )}
 
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {view.phase === 'question'
+          ? t('Question {current} of {total} is open', {
+              current: view.questionIndex + 1,
+              total: view.questionCount,
+            })
+          : view.phase === 'reveal'
+            ? t('Answers for question {current} revealed', { current: view.questionIndex + 1 })
+            : ''}
+      </div>
       <main className="live-main relative min-h-0 flex-1 p-4 xl:p-6">
         {view.phase === 'lobby' && <LobbyStage view={view} onKick={kick} />}
         {view.phase === 'countdown' && <CountdownStage timed={timed} />}
@@ -291,15 +304,15 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
         {view.phase === 'ended' && !view.final && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <Icon name="flag" size={8} className="text-sun" />
-            <p className="font-pixel text-2xl">Race cancelled</p>
-            <p className="text-xl text-mist">The race ended before it started.</p>
+            <p className="font-pixel text-2xl">{t('Race cancelled')}</p>
+            <p className="text-xl text-mist">{t('The race ended before it started.')}</p>
           </div>
         )}
       </main>
 
       <footer className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-panel px-4 py-3">
         <p className="hidden text-sm text-mist lg:block">
-          Space: next · E: end question · L: lock · M: mute · F: fullscreen
+          {t('Space: next · E: end question · L: lock · M: mute · F: fullscreen')}
         </p>
         <div className="ml-auto flex flex-wrap gap-1">
           {view.phase === 'ended' && view.final && (
@@ -308,7 +321,7 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
               icon="download"
               onClick={() => navigate(`/host/history/${view.sessionId}`)}
             >
-              View results
+              {t('View results')}
             </Button>
           )}
           <Button
@@ -318,7 +331,7 @@ function LiveScreen({ sessionId }: { sessionId: string }) {
             onClick={runPrimary}
             data-testid="primary-action"
           >
-            {action.label}
+            {t(action.label)}
           </Button>
         </div>
       </footer>

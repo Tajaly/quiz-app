@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { setLocale, useTranslation, type Locale } from '../lib/i18n';
 
 type Theme = 'system' | 'light' | 'dark';
 const STORAGE_KEY = 'pq:theme';
@@ -40,38 +41,64 @@ function subscribe(onChange: () => void) {
 export function ThemeSelect() {
   const theme = useSyncExternalStore(subscribe, getTheme);
   const [storageError, setStorageError] = useState(false);
+  const [languageStorageError, setLanguageStorageError] = useState(false);
+  const { t, locale } = useTranslation();
 
   return (
-    <div className="flex shrink-0 flex-col gap-1">
-      <label>
-        <span className="sr-only">Colour theme</span>
-        <select
-          className="min-h-11 max-w-full rounded-lg border border-field-border bg-panel px-2 text-sm font-semibold text-ink"
-          value={theme}
-          onChange={(event) => {
-            const next = parseTheme(event.target.value);
-            document.documentElement.dataset.theme = next;
-            updateBrowserColor();
-            window.dispatchEvent(new Event(CHANGE_EVENT));
-            try {
-              localStorage.setItem(STORAGE_KEY, next);
-              setStorageError(false);
-            } catch (error) {
-              console.warn('Theme preference could not be saved.', error);
-              setStorageError(true);
-            }
-          }}
-        >
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      {storageError && (
-        <p role="status" className="max-w-40 text-xs text-flame">
-          Theme changed, but could not be saved in this browser.
-        </p>
-      )}
+    <div className="flex shrink-0 flex-wrap items-start gap-2">
+      <div className="flex flex-col gap-1">
+        <label>
+          <span className="sr-only">{t('Colour theme')}</span>
+          <select
+            className="min-h-11 max-w-full rounded-lg border border-field-border bg-panel px-2 text-sm font-semibold text-ink"
+            value={theme}
+            onChange={(event) => {
+              const next = parseTheme(event.target.value);
+              document.documentElement.dataset.theme = next;
+              updateBrowserColor();
+              window.dispatchEvent(new Event(CHANGE_EVENT));
+              try {
+                localStorage.setItem(STORAGE_KEY, next);
+                setStorageError(false);
+              } catch (error) {
+                console.warn('Theme preference could not be saved.', error);
+                setStorageError(true);
+              }
+            }}
+          >
+            <option value="system">{t('System')}</option>
+            <option value="light">{t('Light')}</option>
+            <option value="dark">{t('Dark')}</option>
+          </select>
+        </label>
+        {storageError && (
+          <p role="status" className="max-w-40 text-xs text-flame">
+            {t('Theme changed, but could not be saved in this browser.')}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label>
+          <span className="sr-only">{t('Language')}</span>
+          <select
+            className="min-h-11 max-w-full rounded-lg border border-field-border bg-panel px-2 text-sm font-semibold text-ink"
+            value={locale}
+            onChange={(event) => setLanguageStorageError(!setLocale(event.target.value as Locale))}
+          >
+            <option value="en" lang="en">
+              English
+            </option>
+            <option value="de" lang="de">
+              Deutsch
+            </option>
+          </select>
+        </label>
+        {languageStorageError && (
+          <p role="status" className="max-w-40 text-xs text-flame">
+            {t('Language changed, but could not be saved in this browser.')}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

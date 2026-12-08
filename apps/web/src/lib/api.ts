@@ -10,24 +10,35 @@ import type {
   StartSessionResponse,
 } from '@power-quiz/shared';
 import { useAuth } from '../auth/AuthProvider';
+import { translate, translateError } from './i18n';
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly issues: Array<{ path: string; message: string }> = [],
+    readonly code?: string,
   ) {
-    super(message);
+    super(translateError(code, message));
     this.name = 'ApiError';
+    this.originalMessage = message;
   }
+
+  readonly originalMessage: string;
+}
+
+export function localizeApiError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) return translateError(error.code, error.originalMessage);
+  return error instanceof Error ? translate(error.message) : translate(fallback);
 }
 
 async function parseError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => ({}))) as {
     error?: string;
+    code?: string;
     issues?: Array<{ path: string; message: string }>;
   };
-  return new ApiError(response.status, body.error ?? `Request failed (${response.status})`, body.issues);
+  return new ApiError(response.status, body.error ?? `Request failed (${response.status})`, body.issues, body.code);
 }
 
 export async function fetchJoinInfo(pin: string): Promise<JoinInfo> {

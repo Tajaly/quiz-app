@@ -8,7 +8,9 @@ import { Heading, Notice, Panel } from '../../design/Panel';
 import { Icon } from '../../design/sprites/Sprites';
 import type { IconName } from '../../design/sprites/icons';
 import { Spinner } from '../../design/Widgets';
+import { localizeApiError } from '../../lib/api';
 import { cx } from '../../lib/cx';
+import { useTranslation } from '../../lib/i18n';
 import { useQuiz, useSaveQuiz, useStartSession } from '../../lib/queries';
 import {
   changeQuestionType,
@@ -94,66 +96,68 @@ function QuestionCard({
   onDuplicate,
   onRemove,
 }: QuestionCardProps) {
+  const { t } = useTranslation();
   const error = (field: string) => errors[`question:${question.id}:${field}`];
   return (
-    <Panel aria-label={`Question ${index + 1}`}>
+    <Panel aria-label={t('Question {number}', { number: index + 1 })}>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <span className="font-display text-3xl font-bold text-sky">Q{index + 1}</span>
-        <div role="radiogroup" aria-label="Question type" className="flex rounded-xl bg-surface p-1">
+        <div role="radiogroup" aria-label={t('Question type')} className="flex rounded-xl bg-surface p-1">
           <TypeToggle
             active={question.type === 'mc'}
             onClick={() => onChange((q) => changeQuestionType(q, 'mc'))}
           >
-            Multiple choice
+            {t('Multiple choice')}
           </TypeToggle>
           <TypeToggle
             active={question.type === 'open'}
             onClick={() => onChange((q) => changeQuestionType(q, 'open'))}
           >
-            Open
+            {t('Open')}
           </TypeToggle>
         </div>
         <SelectField
-          aria-label="Time limit"
+          aria-label={t('Time limit')}
           className="w-28"
           value={question.timeLimitSec}
           onChange={(event) => onChange((q) => ({ ...q, timeLimitSec: Number(event.target.value) }))}
         >
           {TIME_LIMIT_CHOICES_SEC.map((seconds) => (
             <option key={seconds} value={seconds}>
-              {seconds} s
+              {t('{seconds} s', { seconds })}
             </option>
           ))}
         </SelectField>
         <div className="ml-auto flex">
-          <IconButton icon="arrowUp" label="Move up" disabled={index === 0} onClick={() => onMove(-1)} />
+          <IconButton icon="arrowUp" label={t('Move up')} disabled={index === 0} onClick={() => onMove(-1)} />
           <IconButton
             icon="arrowDown"
-            label="Move down"
+            label={t('Move down')}
             disabled={index === total - 1}
             onClick={() => onMove(1)}
           />
-          <IconButton icon="copy" label="Duplicate question" onClick={onDuplicate} />
-          <IconButton icon="trash" label="Delete question" onClick={onRemove} />
+          <IconButton icon="copy" label={t('Duplicate question')} onClick={onDuplicate} />
+          <IconButton icon="trash" label={t('Delete question')} onClick={onRemove} />
         </div>
       </div>
 
       <TextAreaField
-        label="Question"
+        label={t('Question')}
         hint={`${question.text.length}/${LIMITS.questionTextMax}`}
         rows={2}
         maxLength={LIMITS.questionTextMax}
         value={question.text}
-        placeholder="Type your question…"
-        error={error('text')}
+        placeholder={t('Type your question…')}
+        error={error('text') ? t(error('text')!) : undefined}
         onChange={(event) => onChange((q) => ({ ...q, text: event.target.value }))}
       />
 
       {question.type === 'mc' ? (
         <div className="mt-4">
           <p className="mb-2 text-sm font-semibold text-mist">
-            Answers – tap <Icon name="check" size={1.4} className="inline" /> to mark the correct one. Empty
-            answers are skipped.
+            {t('Answers – tap')}{' '}
+            <Icon name="check" size={1.4} className="inline" />{' '}
+            {t('to mark the correct one. Empty answers are skipped.')}
           </p>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {question.options.map((option, optionIndex) => {
@@ -171,10 +175,14 @@ function QuestionCard({
                   >
                     <Icon name={style.icon} size={2.4} />
                     <input
-                      aria-label={`Answer ${style.label}`}
+                      aria-label={t('Answer {label}', { label: style.label })}
                       value={option.text}
                       maxLength={LIMITS.optionTextMax}
-                      placeholder={`Answer ${style.label}${optionIndex >= LIMITS.optionsMin ? ' (optional)' : ''}`}
+                      placeholder={
+                        optionIndex >= LIMITS.optionsMin
+                          ? t('Answer {label} (optional)', { label: style.label })
+                          : t('Answer {label}', { label: style.label })
+                      }
                       className="min-w-0 flex-1 rounded-lg bg-panel px-2 py-2 text-base text-ink placeholder:text-mist"
                       onChange={(event) =>
                         onChange((q) =>
@@ -192,8 +200,8 @@ function QuestionCard({
                     <button
                       type="button"
                       aria-pressed={correct}
-                      aria-label={`Mark answer ${style.label} as correct`}
-                      title="Correct answer"
+                      aria-label={t('Mark answer {label} as correct', { label: style.label })}
+                      title={t('Correct answer')}
                       onClick={() =>
                         onChange((q) => (q.type === 'mc' ? { ...q, correctOptionId: option.id } : q))
                       }
@@ -209,8 +217,8 @@ function QuestionCard({
                     {question.options.length > LIMITS.optionsMin && (
                       <button
                         type="button"
-                        aria-label={`Remove answer ${style.label}`}
-                        title="Remove answer"
+                        aria-label={t('Remove answer {label}', { label: style.label })}
+                        title={t('Remove answer')}
                         onClick={() =>
                           onChange((q) => {
                             if (q.type !== 'mc') return q;
@@ -226,7 +234,7 @@ function QuestionCard({
                       </button>
                     )}
                   </div>
-                  <FieldError>{optionError}</FieldError>
+                  <FieldError>{optionError ? t(optionError) : undefined}</FieldError>
                 </div>
               );
             })}
@@ -240,15 +248,21 @@ function QuestionCard({
                 onChange((q) => (q.type === 'mc' ? { ...q, options: [...q.options, newOption()] } : q))
               }
             >
-              Add answer
+              {t('Add answer')}
             </Button>
           )}
-          <FieldError>{error('options') ?? error('correctOptionId')}</FieldError>
+          <FieldError>
+            {error('options') ?? error('correctOptionId')
+              ? t((error('options') ?? error('correctOptionId'))!)
+              : undefined}
+          </FieldError>
         </div>
       ) : (
         <p className="mt-4 text-mist">
-          Players type a short answer (up to {LIMITS.openAnswerMax} characters). Open questions aren’t scored
-          – the answers appear anonymously on the big screen for discussion.
+          {t(
+            'Players type a short answer (up to {max} characters). Open questions aren’t scored – the answers appear anonymously on the big screen for discussion.',
+            { max: LIMITS.openAnswerMax },
+          )}
         </p>
       )}
     </Panel>
@@ -260,11 +274,14 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
   const location = useLocation();
   const save = useSaveQuiz();
   const start = useStartSession();
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<QuizInput>(initial);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(() =>
-    (location.state as { saved?: boolean } | null)?.saved ? { tone: 'success', text: 'Quiz saved!' } : null,
+    (location.state as { saved?: boolean } | null)?.saved
+      ? { tone: 'success', text: t('Quiz saved!') }
+      : null,
   );
 
   useEffect(() => {
@@ -286,7 +303,7 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
     const { data, errors: found } = validateDraft(draft);
     setErrors(found);
     if (!data) {
-      setMessage({ tone: 'error', text: 'Almost there – please fix the highlighted fields.' });
+      setMessage({ tone: 'error', text: t('Almost there – please fix the highlighted fields.') });
       return null;
     }
     try {
@@ -296,11 +313,11 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
       if (!quizId) {
         navigate(`/host/quizzes/${saved.id}`, { replace: true, state: { saved: true } });
       } else {
-        setMessage({ tone: 'success', text: 'Quiz saved!' });
+        setMessage({ tone: 'success', text: t('Quiz saved!') });
       }
       return saved;
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Saving failed.' });
+      setMessage({ tone: 'error', text: localizeApiError(error, 'Saving failed.') });
       return null;
     }
   };
@@ -310,7 +327,8 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
     if (!saved) return;
     start.mutate(saved.id, {
       onSuccess: ({ sessionId }) => navigate(`/host/live/${sessionId}`),
-      onError: (error) => setMessage({ tone: 'error', text: error.message }),
+      onError: (error) =>
+        setMessage({ tone: 'error', text: localizeApiError(error, 'Starting failed.') }),
     });
   };
 
@@ -320,27 +338,27 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
     <div className="flex flex-col gap-6 pb-28">
       <div className="flex flex-wrap items-center gap-4">
         <Link to="/host" className="inline-flex items-center gap-2 text-mist hover:text-sky">
-          <Icon name="back" size={1.6} /> Quizzes
+          <Icon name="back" size={1.6} /> {t('Quizzes')}
         </Link>
-        <Heading className="text-3xl sm:text-4xl">{quizId ? 'Edit quiz' : 'New quiz'}</Heading>
+        <Heading className="text-3xl sm:text-4xl">{quizId ? t('Edit quiz') : t('New quiz')}</Heading>
       </div>
 
       <Panel>
         <div className="grid gap-4">
           <TextField
-            label="Title"
+            label={t('Title')}
             value={draft.title}
             maxLength={LIMITS.quizTitleMax}
-            placeholder="e.g. Friday team quiz"
-            error={errors.title}
+            placeholder={t('e.g. Friday team quiz')}
+            error={errors.title ? t(errors.title) : undefined}
             onChange={(event) => update((current) => ({ ...current, title: event.target.value }))}
           />
           <TextAreaField
-            label="Description (optional)"
+            label={t('Description (optional)')}
             rows={2}
             value={draft.description}
             maxLength={LIMITS.quizDescriptionMax}
-            error={errors.description}
+            error={errors.description ? t(errors.description) : undefined}
             onChange={(event) => update((current) => ({ ...current, description: event.target.value }))}
           />
         </div>
@@ -368,8 +386,8 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
         />
       ))}
 
-      {draft.questions.length === 0 && <Notice>No questions yet – add your first one below.</Notice>}
-      <FieldError>{errors.questions}</FieldError>
+      {draft.questions.length === 0 && <Notice>{t('No questions yet – add your first one below.')}</Notice>}
+      <FieldError>{errors.questions ? t(errors.questions) : undefined}</FieldError>
 
       {draft.questions.length < LIMITS.questionsPerQuizMax && (
         <div className="flex flex-wrap gap-1">
@@ -378,14 +396,14 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
             icon="plus"
             onClick={() => updateQuestions((questions) => [...questions, newMcQuestion()])}
           >
-            Multiple choice question
+            {t('Multiple choice question')}
           </Button>
           <Button
             variant="secondary"
             icon="plus"
             onClick={() => updateQuestions((questions) => [...questions, newOpenQuestion()])}
           >
-            Open question
+            {t('Open question')}
           </Button>
         </div>
       )}
@@ -399,20 +417,22 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
               </span>
             ) : (
               <span className="text-sm text-mist">
-                {draft.questions.length} {draft.questions.length === 1 ? 'question' : 'questions'}
-                {dirty ? ' · unsaved changes' : ''}
+                {draft.questions.length === 1
+                  ? `1 ${t('question')}`
+                  : `${draft.questions.length} ${t('questions')}`}
+                {dirty ? ` ${t('· unsaved changes')}` : ''}
               </span>
             )}
           </div>
           <Button variant="secondary" icon="download" onClick={() => void persist()} disabled={busy}>
-            {save.isPending ? 'Saving…' : 'Save'}
+            {save.isPending ? t('Saving…') : t('Save')}
           </Button>
           <Button
             icon="play"
             onClick={() => void startRace()}
             disabled={busy || draft.questions.length === 0}
           >
-            {start.isPending ? 'Starting…' : 'Start race'}
+            {start.isPending ? t('Starting…') : t('Start race')}
           </Button>
         </div>
       </div>
@@ -423,9 +443,16 @@ function QuizEditor({ quizId, initial }: { quizId?: string; initial: QuizInput }
 export function QuizEditorPage() {
   const { quizId } = useParams();
   const quiz = useQuiz(quizId);
+  const { t } = useTranslation();
   if (quizId && quiz.isPending) return <Spinner />;
   if (quizId && quiz.isError)
-    return <Notice tone="error">Could not load this quiz: {quiz.error.message}</Notice>;
+    return (
+      <Notice tone="error">
+        {t('Could not load this quiz: {error}', {
+          error: localizeApiError(quiz.error, 'Loading failed.'),
+        })}
+      </Notice>
+    );
   const initial = quizId && quiz.data ? toDraft(quiz.data) : emptyDraft();
   return <QuizEditor key={quizId ?? 'new'} quizId={quizId} initial={initial} />;
 }

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { ClientConfig } from '@power-quiz/shared';
 import { loadClientConfig } from '../lib/config';
+import { translate, useTranslation } from '../lib/i18n';
 import { getOrCreateGuestHostToken, readGuestHostToken } from './guestHost';
 
 export type AuthStatus = 'idle' | 'loading' | 'signedOut' | 'signedIn' | 'error';
@@ -51,14 +52,16 @@ async function createGuestBackend(): Promise<AuthBackend> {
       return user;
     },
     async signOut() {
-      throw new Error('Guest hosts do not sign out. Return home to leave your host workspace.');
+      throw new Error(translate('Guest hosts do not sign out. Return home to leave your host workspace.'));
     },
     async getToken() {
       // Tabs that raced to create the first key converge on the one this browser kept.
       const token = readGuestHostToken();
       if (token === null) {
         throw new Error(
-          'Your host key was removed from this browser. Reload the page to start a new host workspace.',
+          translate(
+            'Your host key was removed from this browser. Reload the page to start a new host workspace.',
+          ),
         );
       }
       return token;
@@ -82,7 +85,7 @@ function createDevBackend(): AuthBackend {
     },
     async signIn({ devName }) {
       const name = devName?.trim();
-      if (!name) throw new Error('Enter a name to sign in.');
+      if (!name) throw new Error(translate('Enter a name to sign in.'));
       localStorage.setItem(DEV_USER_KEY, name);
       return { name };
     },
@@ -91,7 +94,7 @@ function createDevBackend(): AuthBackend {
     },
     async getToken() {
       const name = read();
-      if (!name) throw new Error('Please sign in again.');
+      if (!name) throw new Error(translate('Please sign in again.'));
       return `dev:${encodeURIComponent(name)}`;
     },
   };
@@ -131,7 +134,7 @@ async function createEntraBackend(entra: NonNullable<ClientConfig['entra']>): Pr
     },
     async getToken() {
       const active = client.getActiveAccount();
-      if (!active) throw new Error('Please sign in again.');
+      if (!active) throw new Error(translate('Please sign in again.'));
       try {
         // Use cached/refresh tokens only: hidden-iframe renewal cannot work with this app's CSP, so an
         // expired refresh token must surface as InteractionRequiredAuthError and trigger a redirect.
@@ -152,7 +155,8 @@ async function createEntraBackend(entra: NonNullable<ClientConfig['entra']>): Pr
   };
 }
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Host access failed.');
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : translate('Host access failed.');
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -164,6 +168,7 @@ interface AuthState {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t, locale } = useTranslation();
   const [state, setState] = useState<AuthState>({ status: 'idle', mode: null, user: null, error: null });
   const backendRef = useRef<Promise<AuthBackend> | null>(null);
 
@@ -173,12 +178,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         case 'guest':
           return createGuestBackend();
         case 'entra':
-          if (!config.entra) throw new Error('Microsoft sign-in is not configured. Contact the site owner.');
+          if (!config.entra)
+            throw new Error(translate('Microsoft sign-in is not configured. Contact the site owner.'));
           return createEntraBackend(config.entra);
         case 'dev':
           return createDevBackend();
         default:
-          throw new Error('Host access is not configured correctly. Contact the site owner.');
+          throw new Error(translate('Host access is not configured correctly. Contact the site owner.'));
       }
     });
     return backendRef.current;
@@ -221,8 +227,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getToken = useCallback(async () => (await backend()).getToken(), [backend]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, activate, signIn, signOut, getToken }),
-    [state, activate, signIn, signOut, getToken],
+    () => ({
+      ...state,
+      user: state.mode === 'guest' && state.user ? { ...state.user, name: t('Guest host') } : state.user,
+      activate,
+      signIn,
+      signOut,
+      getToken,
+    }),
+    [state, activate, signIn, signOut, getToken, t, locale],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

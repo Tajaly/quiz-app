@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { PlayerView } from '@power-quiz/shared';
+import { setLocale } from '../../lib/i18n';
 import { PlayerStage } from './PlayerStage';
 
 const questionView: PlayerView = {
@@ -181,5 +182,67 @@ describe('PlayerStage', () => {
     });
     expect(screen.getByText('1st')).toBeInTheDocument();
     expect(screen.getByText('of 4 racers')).toBeInTheDocument();
+  });
+
+  it('translates controls without treating a saved pick as submitted', async () => {
+    setLocale('de');
+    try {
+      const { onSelect, onAnswer, update } = renderStage(questionView);
+      expect(screen.getByText('Capital of France?')).toBeInTheDocument();
+      await userEvent.click(option('Paris'));
+      expect(onSelect).toHaveBeenCalledWith({ questionIndex: 0, optionId: 'a' });
+      update({ ...questionView, selectedOptionId: 'a' });
+      expect(screen.getByText(/Du kannst deine Auswahl bis zum Abschicken ändern/)).toBeInTheDocument();
+      expect(screen.queryByText(/Antwort abgegeben/)).not.toBeInTheDocument();
+      await userEvent.click(option('Rome'));
+      expect(onAnswer).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Antwort abschicken' }));
+      expect(onAnswer).toHaveBeenCalledWith({ questionIndex: 0, optionId: 'b' });
+      expect(await screen.findByText(/Antwort abgegeben/)).toBeInTheDocument();
+    } finally {
+      setLocale('en');
+    }
+  });
+
+  it('translates open-answer validation and server errors', async () => {
+    setLocale('de');
+    try {
+      const onAnswer = vi.fn().mockResolvedValue({ ok: false, code: 'TOO_LATE', error: 'closed' });
+      renderStage(
+        {
+          ...questionView,
+          question: { ...questionView.question!, type: 'open', options: null, text: 'Favourite colour?' },
+        },
+        { onAnswer },
+      );
+      const submit = screen.getByRole('button', { name: 'Antwort abschicken' });
+      await userEvent.click(submit);
+      expect(screen.getByRole('alert')).toHaveTextContent('Gib zuerst eine Antwort ein.');
+      await userEvent.type(screen.getByLabelText('Deine Antwort'), 'rot');
+      await userEvent.click(submit);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Die Zeit ist abgelaufen.');
+    } finally {
+      setLocale('en');
+    }
+  });
+
+  it('announces question and reveal changes without rewriting the announcement on timer updates', () => {
+    setLocale('de');
+    try {
+      const { update } = renderStage(questionView);
+      const announcement = screen.getByText('Frage 1: Capital of France?');
+      const observer = new MutationObserver(vi.fn());
+      observer.observe(announcement, { childList: true, characterData: true, subtree: true });
+      update({ ...questionView, timer: { remainingMs: 14_000, totalMs: 20_000 } });
+      expect(observer.takeRecords()).toHaveLength(0);
+      update({ ...questionView, phase: 'reveal', timer: null });
+      expect(announcement).toHaveTextContent('Ergebnisse zu Frage 1');
+      observer.takeRecords();
+      update({ ...questionView, phase: 'scoreboard', timer: null });
+      expect(observer.takeRecords()).toHaveLength(0);
+      observer.disconnect();
+    } finally {
+      setLocale('en');
+    }
   });
 });
