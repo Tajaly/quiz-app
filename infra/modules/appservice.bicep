@@ -57,7 +57,7 @@ resource app 'Microsoft.Web/sites@2025-03-01' = {
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
-    // ARR affinity keeps Socket.IO clients on the same instance if the plan is ever scaled out.
+    // ARR affinity does not make instance-local live races available across instances; keep capacity at 1.
     clientAffinityEnabled: true
     siteConfig: {
       linuxFxVersion: 'NODE|24-lts'
