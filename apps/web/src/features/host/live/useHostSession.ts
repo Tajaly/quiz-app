@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientToServerEvents, HostView } from '@power-quiz/shared';
 import { useAuth } from '../../../auth/AuthProvider';
+import { translateError } from '../../../lib/i18n';
 import { createSocket, emitAck, type QuizSocket, type Timed } from '../../../lib/socket';
 
 export type HostConnection = 'connecting' | 'online' | 'offline' | 'denied';
@@ -9,7 +10,7 @@ export function useHostSession(sessionId: string) {
   const { getToken, mode } = useAuth();
   const [timed, setTimed] = useState<Timed<HostView> | null>(null);
   const [connection, setConnection] = useState<HostConnection>('connecting');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | { code: string; fallback: string } | null>(null);
   const socketRef = useRef<QuizSocket | null>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function useHostSession(sessionId: string) {
       setConnection('online');
       void emitAck(socket, 'host:attach', { sessionId }).then((response) => {
         if (response.ok) return;
-        setError(response.error);
+        setError({ code: response.code, fallback: response.error });
         if (response.code === 'NOT_FOUND' || response.code === 'FORBIDDEN') setConnection('denied');
       });
     });
@@ -65,7 +66,7 @@ export function useHostSession(sessionId: string) {
     const socket = socketRef.current;
     if (!socket) return;
     const response = await emitAck(socket, event, payload);
-    if (!response.ok) setError(response.error);
+    if (!response.ok) setError({ code: response.code, fallback: response.error });
   }, []);
 
   const actions = useMemo(
@@ -84,5 +85,11 @@ export function useHostSession(sessionId: string) {
 
   const clearError = useCallback(() => setError(null), []);
 
-  return { timed, connection, error, clearError, ...actions };
+  return {
+    timed,
+    connection,
+    error: typeof error === 'object' && error !== null ? translateError(error.code, error.fallback) : error,
+    clearError,
+    ...actions,
+  };
 }

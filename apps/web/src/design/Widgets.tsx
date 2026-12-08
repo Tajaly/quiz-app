@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 import { cx } from '../lib/cx';
+import { useTranslation } from '../lib/i18n';
 import { Icon } from './sprites/Sprites';
 
-export function Spinner({ label = 'Loading…', className }: { label?: string; className?: string }) {
+export function Spinner({ label, className }: { label?: string; className?: string }) {
+  const { t } = useTranslation();
   return (
     <div
       role="status"
       className={cx('flex flex-col items-center justify-center gap-3 p-8 text-mist', className)}
     >
       <Icon name="tire" size={4} className="animate-spin-steps" />
-      <span className="font-pixel text-xs">{label}</span>
+      <span className="font-pixel text-xs">{label ?? t('Loading…')}</span>
     </div>
   );
 }
@@ -23,6 +25,7 @@ export function TimerBar({
   totalMs: number;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const ratio = totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
   const seconds = Math.ceil(remainingMs / 1000);
   const color = ratio > 0.5 ? 'bg-leaf' : ratio > 0.25 ? 'bg-sun-dark' : 'bg-flame';
@@ -33,7 +36,7 @@ export function TimerBar({
       <div
         className="flex h-5 min-w-0 flex-1 gap-1 overflow-hidden rounded-lg bg-surface-strong p-1"
         role="progressbar"
-        aria-label="Time left"
+        aria-label={t('Time left')}
         aria-valuemin={0}
         aria-valuemax={Math.round(totalMs / 1000)}
         aria-valuenow={seconds}
@@ -66,6 +69,7 @@ export function lightStateFor(remainingMs: number): LightState {
 const LIGHT_LABELS: Record<LightState, string> = { ready: 'Ready', set: 'Set', go: 'Go!' };
 
 export function TrafficLight({ state, size = 'lg' }: { state: LightState; size?: 'md' | 'lg' }) {
+  const { t } = useTranslation();
   const lamp = size === 'lg' ? 'h-16 w-16 sm:h-24 sm:w-24' : 'h-10 w-10';
   const lamps: Array<{ on: boolean; color: string }> = [
     { on: true, color: 'bg-[#f77c7c]' },
@@ -83,7 +87,7 @@ export function TrafficLight({ state, size = 'lg' }: { state: LightState; size?:
         ))}
       </div>
       <span key={state} className="animate-pop font-display text-5xl font-bold text-ink sm:text-7xl">
-        {LIGHT_LABELS[state]}
+        {t(LIGHT_LABELS[state])}
       </span>
     </div>
   );

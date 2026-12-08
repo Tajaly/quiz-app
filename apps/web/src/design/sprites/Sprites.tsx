@@ -2,6 +2,7 @@ import type { Kart as KartChoice } from '@power-quiz/shared';
 import { KART_MODEL_LABELS, KART_COLOR_LABELS } from '@power-quiz/shared';
 import { memo, type CSSProperties } from 'react';
 import { cx } from '../../lib/cx';
+import { useTranslation } from '../../lib/i18n';
 import { ICONS, type IconName } from './icons';
 import { KART_ART, kartPalette } from './kartArt';
 import { PixelSprite } from './PixelSprite';
@@ -40,10 +41,15 @@ export function Kart({
   title?: string | false;
   flip?: boolean;
 }) {
+  const { t } = useTranslation();
   const label =
     title === false
       ? undefined
-      : (title ?? `${KART_COLOR_LABELS[kart.color]} ${KART_MODEL_LABELS[kart.model]} kart`);
+      : (title ??
+        t('{color} {model} kart', {
+          color: t(KART_COLOR_LABELS[kart.color]),
+          model: t(KART_MODEL_LABELS[kart.model]),
+        }));
   return (
     <PixelSprite
       rows={KART_ART[kart.model]}
@@ -64,6 +70,7 @@ export const DogReferee = memo(function DogReferee({
   className?: string;
   pose?: 'idle' | 'finish';
 }) {
+  const { t } = useTranslation();
   return (
     <svg
       viewBox="0 0 76 64"
@@ -72,7 +79,7 @@ export const DogReferee = memo(function DogReferee({
       className={cx('dog-referee', className)}
       shapeRendering="crispEdges"
       role="img"
-      aria-label="Dog referee with a chequered finish flag"
+      aria-label={t('Dog referee with a chequered finish flag')}
       focusable="false"
       data-testid="dog-referee"
       data-pose={pose}

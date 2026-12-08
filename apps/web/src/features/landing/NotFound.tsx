@@ -5,6 +5,7 @@ import { Icon } from '../../design/sprites/Sprites';
 import type { IconName } from '../../design/sprites/icons';
 import { Logo } from '../../design/Widgets';
 import { ThemeSelect } from '../../design/ThemeSelect';
+import { useTranslation } from '../../lib/i18n';
 
 export function MessageScreen({
   icon = 'cone',
@@ -17,9 +18,10 @@ export function MessageScreen({
   children?: ReactNode;
   action?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
-      <Link to="/" aria-label="Power Quiz home">
+      <Link to="/" aria-label={t('Power Quiz home')}>
         <Logo size="sm" />
       </Link>
       <ThemeSelect />
@@ -36,35 +38,37 @@ export function MessageScreen({
 const linkClass = 'font-semibold text-sky underline underline-offset-4 hover:text-sky-dark';
 
 export function NotFound() {
+  const { t } = useTranslation();
   return (
     <MessageScreen
       icon="cone"
-      title="Wrong turn!"
+      title={t('Wrong turn!')}
       action={
         <Link to="/" className={linkClass}>
-          Back to the start
+          {t('Back to the start')}
         </Link>
       }
     >
-      This page is not on the race track.
+      {t('This page is not on the race track.')}
     </MessageScreen>
   );
 }
 
 export function RouteError() {
   const error = useRouteError();
+  const { t } = useTranslation();
   const message = isRouteErrorResponse(error)
     ? `${error.status} ${error.statusText}`
     : error instanceof Error
       ? error.message
-      : 'Something went wrong.';
+      : t('Something went wrong.');
   return (
     <MessageScreen
       icon="cross"
-      title="Engine trouble!"
+      title={t('Engine trouble!')}
       action={
         <button type="button" className={linkClass} onClick={() => window.location.reload()}>
-          Reload the page
+          {t('Reload the page')}
         </button>
       }
     >

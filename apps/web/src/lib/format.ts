@@ -1,15 +1,21 @@
+import { getLocale } from './i18n';
+
 export function formatPoints(points: number): string {
-  return points.toLocaleString('en-US');
+  return points.toLocaleString(getLocale() === 'de' ? 'de-DE' : 'en-US');
 }
 
 export function ordinal(value: number): string {
+  if (getLocale() === 'de') return `${value}.`;
   const suffixes = ['th', 'st', 'nd', 'rd'];
   const mod100 = value % 100;
   return `${value}${suffixes[(mod100 - 20) % 10] ?? suffixes[mod100] ?? 'th'}`;
 }
 
 export function formatSeconds(ms: number): string {
-  return `${(ms / 1000).toFixed(1)} s`;
+  return `${(ms / 1000).toLocaleString(getLocale() === 'de' ? 'de-DE' : 'en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} s`;
 }
 
 export function formatPin(pin: string): string {
@@ -17,7 +23,10 @@ export function formatPin(pin: string): string {
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(iso).toLocaleString(getLocale() === 'de' ? 'de-DE' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 export function percent(part: number, total: number): number {

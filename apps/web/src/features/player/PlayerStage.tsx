@@ -18,12 +18,14 @@ import { Confetti, TimerBar, TrafficLight, lightStateFor } from '../../design/Wi
 import { ThemeSelect } from '../../design/ThemeSelect';
 import { cx } from '../../lib/cx';
 import { formatPoints, ordinal } from '../../lib/format';
+import { translateError, useTranslation } from '../../lib/i18n';
 import { useRemainingMs, type Timed } from '../../lib/socket';
 
 type Select = (payload: SelectPayload) => Promise<AckResponse>;
 type Answer = (payload: AnswerPayload) => Promise<AckResponse>;
 
 export function PlayerHeader({ view, online }: { view: PlayerView; online: boolean }) {
+  const { t, locale } = useTranslation();
   // Until the first answers are scored, ranks only reflect join order.
   const showRank =
     view.me.rank > 0 &&
@@ -31,25 +33,35 @@ export function PlayerHeader({ view, online }: { view: PlayerView; online: boole
     !(view.questionIndex === 0 && (view.phase === 'countdown' || view.phase === 'question'));
   return (
     <header className="race-header sticky top-0 z-20">
-      <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-lg flex-wrap items-center gap-3 px-4 py-3">
         <Kart kart={view.me.kart} scale={2} title={false} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-20 flex-1">
           <p className="truncate text-lg font-bold leading-tight">{view.me.nickname}</p>
           <p className="truncate text-xs text-mist">{view.quizTitle}</p>
         </div>
         <div className="text-right">
-          <p className="font-pixel text-sm text-sun-dark">{formatPoints(view.me.score)}</p>
-          {showRank && <p className="text-xs text-mist">{ordinal(view.me.rank)} place</p>}
+          <p className="font-pixel text-sm text-sun-dark">{points(view.me.score, locale)}</p>
+          {showRank && (
+            <p className="text-xs text-mist">{t('{rank} place', { rank: rank(view.me.rank, locale) })}</p>
+          )}
         </div>
         <ThemeSelect />
       </div>
       {!online && (
         <p role="status" className="bg-flame-soft px-3 py-2 text-center text-sm font-bold text-flame-dark">
-          Connection lost – reconnecting…
+          {t('Connection lost – reconnecting…')}
         </p>
       )}
     </header>
   );
+}
+
+function points(value: number, locale: string) {
+  return locale === 'de' ? value.toLocaleString('de-DE') : formatPoints(value);
+}
+
+function rank(value: number, locale: string) {
+  return locale === 'de' ? `${value}.` : ordinal(value);
 }
 
 function Screen({ children, className }: { children: ReactNode; className?: string }) {
@@ -61,27 +73,31 @@ function Screen({ children, className }: { children: ReactNode; className?: stri
 }
 
 function QuestionLabel({ view }: { view: PlayerView }) {
+  const { t } = useTranslation();
   return (
     <p className="font-pixel text-[10px] uppercase tracking-wide text-mist">
-      Question {view.questionIndex + 1} of {view.questionCount}
+      {t('Question {number} of {count}', { number: view.questionIndex + 1, count: view.questionCount })}
     </p>
   );
 }
 
 function Lobby({ view }: { view: PlayerView }) {
+  const { t } = useTranslation();
   return (
     <Screen className="items-center justify-center text-center">
-      <p className="font-display text-4xl font-bold text-sky-dark">You’re on the grid!</p>
+      <p className="font-display text-4xl font-bold text-sky-dark">{t('You’re on the grid!')}</p>
       <div className="kart-showcase flex w-full flex-col items-center px-5 pt-8">
         <div className="animate-bob py-4">
-          <Kart kart={view.me.kart} scale={8} className="max-w-full" />
+          <Kart kart={view.me.kart} scale={8} className="max-w-full" title={false} />
         </div>
         <StartingLine className="mb-6" />
       </div>
       <p className="text-3xl font-bold">{view.me.nickname}</p>
-      <p className="text-lg text-mist">Look at the big screen – the host starts the race soon.</p>
+      <p className="text-lg text-mist">{t('Look at the big screen – the host starts the race soon.')}</p>
       <p className="rounded-full bg-lime-soft px-4 py-2 text-sm font-bold text-leaf">
-        {view.playerCount} {view.playerCount === 1 ? 'racer' : 'racers'} ready
+        {t(view.playerCount === 1 ? '{count} racer ready' : '{count} racers ready', {
+          count: view.playerCount,
+        })}
       </p>
     </Screen>
   );
@@ -143,6 +159,7 @@ function Question({
   onSelect: Select;
   onAnswer: Answer;
 }) {
+  const { t } = useTranslation();
   const { view } = timed;
   const question = view.question;
   const remaining = useRemainingMs(view.timer, timed.receivedAt);
@@ -151,7 +168,7 @@ function Question({
   const [picked, setPicked] = useState<string | null>(null);
   const pickRequest = useRef(0);
   const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ code?: string; fallback: string } | null>(null);
 
   // Reset local state whenever a new question starts.
   const [questionIndex, setQuestionIndex] = useState(view.questionIndex);
@@ -180,7 +197,7 @@ function Question({
     // Only the latest pick decides; on failure fall back to the pick the server confirmed.
     if (!response.ok && request === pickRequest.current) {
       setPicked(null);
-      setError(response.error);
+      setError({ code: response.code, fallback: response.error });
     }
   };
 
@@ -190,7 +207,7 @@ function Question({
     const response = await onAnswer(payload);
     if (!response.ok && response.code !== 'ALREADY_ANSWERED') {
       setPending(null);
-      setError(response.error);
+      setError({ code: response.code, fallback: response.error });
     }
   };
 
@@ -198,7 +215,7 @@ function Question({
     event.preventDefault();
     const value = text.replace(/\s+/g, ' ').trim();
     if (!value) {
-      setError('Type an answer first.');
+      setError({ fallback: 'Type an answer first.' });
       return;
     }
     void send({ questionIndex: question.index, text: value });
@@ -233,7 +250,7 @@ function Question({
                 if (selection) void send({ questionIndex: question.index, optionId: selection });
               }}
             >
-              Submit answer
+              {t('Submit answer')}
             </Button>
           )}
         </div>
@@ -242,7 +259,7 @@ function Question({
       ) : (
         <form onSubmit={submitText} className="flex flex-col gap-3">
           <TextField
-            label="Your answer"
+            label={t('Your answer')}
             value={text}
             maxLength={LIMITS.openAnswerMax}
             hint={`${text.length}/${LIMITS.openAnswerMax}`}
@@ -252,28 +269,34 @@ function Question({
             enterKeyHint="send"
           />
           <Button type="submit" size="lg" icon="play" disabled={timeUp}>
-            Submit answer
+            {t('Submit answer')}
           </Button>
         </form>
       )}
 
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error">
+          {error.code ? translateError(error.code, error.fallback) : t(error.fallback)}
+        </Notice>
+      )}
       {submitted ? (
         <p role="status" className="animate-pop text-center text-base font-bold text-leaf">
-          Locked in! Waiting for the others…
+          {t('Locked in! Waiting for the others…')}
         </p>
       ) : timeUp ? (
         <p className="text-center font-pixel text-sm text-flame">
-          {selection ? 'Time’s up! Your pick counts.' : 'Time’s up!'}
+          {t(selection ? 'Time’s up! Your pick counts.' : 'Time’s up!')}
         </p>
       ) : (
         question.type === 'mc' && (
           <p className="text-center text-sm text-mist">
-            {!selection
-              ? 'Tap an answer, then submit it.'
-              : pickSaved
-                ? 'You can switch until you submit. If time runs out, your pick counts.'
-                : 'Saving your pick…'}
+            {t(
+              !selection
+                ? 'Tap an answer, then submit it.'
+                : pickSaved
+                  ? 'You can switch until you submit. If time runs out, your pick counts.'
+                  : 'Saving your pick…',
+            )}
           </p>
         )
       )}
@@ -282,18 +305,22 @@ function Question({
 }
 
 function Standing({ view }: { view: PlayerView }) {
+  const { t, locale } = useTranslation();
   const result = view.result;
   if (!result) return null;
   return (
     <div className="game-panel flex flex-col items-center gap-2 p-6 text-center">
-      <p className="font-pixel text-xs text-mist">You’re in</p>
-      <p className="font-display text-6xl font-bold text-sky-dark">{ordinal(result.rank)}</p>
-      <p className="text-lg">{formatPoints(result.totalScore)} points</p>
+      <p className="font-pixel text-xs text-mist">{t('You’re in')}</p>
+      <p className="font-display text-6xl font-bold text-sky-dark">{rank(result.rank, locale)}</p>
+      <p className="text-lg">{t('{points} points', { points: points(result.totalScore, locale) })}</p>
       <p className="text-sm text-mist">
         {result.rank === 1
-          ? 'You’re leading the race!'
+          ? t('You’re leading the race!')
           : result.gapToNext !== null && result.nextNickname
-            ? `${formatPoints(result.gapToNext)} points behind ${result.nextNickname}`
+            ? t('{points} points behind {nickname}', {
+                points: points(result.gapToNext, locale),
+                nickname: result.nextNickname,
+              })
             : ''}
       </p>
     </div>
@@ -301,6 +328,7 @@ function Standing({ view }: { view: PlayerView }) {
 }
 
 function Result({ view }: { view: PlayerView }) {
+  const { t, locale } = useTranslation();
   const result = view.result;
   if (!result) return null;
   let card: ReactNode;
@@ -308,24 +336,24 @@ function Result({ view }: { view: PlayerView }) {
     card = result.answered ? (
       <div className="flex flex-col items-center gap-3 rounded-2xl bg-sky-soft p-6 text-center text-sky-dark">
         <Icon name="check" size={5} />
-        <p className="font-pixel text-lg">Answer sent!</p>
+        <p className="font-pixel text-lg">{t('Answer sent!')}</p>
         {result.myAnswer?.text && <p className="text-xl">“{result.myAnswer.text}”</p>}
         <p className="text-sm leading-relaxed">
-          Open questions aren’t scored – see what everyone said on the big screen.
+          {t('Open questions aren’t scored – see what everyone said on the big screen.')}
         </p>
       </div>
     ) : (
       <div className="game-panel flex flex-col items-center gap-3 p-6 text-center">
         <Icon name="clock" size={5} />
-        <p className="font-pixel text-lg">No answer this time</p>
+        <p className="font-pixel text-lg">{t('No answer this time')}</p>
       </div>
     );
   } else if (result.correct) {
     card = (
       <div className="animate-pop flex flex-col items-center gap-3 rounded-2xl bg-lime p-6 text-center text-on-accent">
         <Icon name="check" size={6} />
-        <p className="font-pixel text-xl">Correct!</p>
-        <p className="font-pixel text-3xl">+{formatPoints(result.points)}</p>
+        <p className="font-pixel text-xl">{t('Correct!')}</p>
+        <p className="font-pixel text-3xl">+{points(result.points, locale)}</p>
       </div>
     );
   } else {
@@ -337,10 +365,10 @@ function Result({ view }: { view: PlayerView }) {
         )}
       >
         <Icon name={result.answered ? 'cross' : 'clock'} size={6} />
-        <p className="font-pixel text-xl">{result.answered ? 'Not this time' : 'Time’s up!'}</p>
+        <p className="font-pixel text-xl">{t(result.answered ? 'Not this time' : 'Time’s up!')}</p>
         {result.correctOption && (
           <p className="text-lg">
-            Correct answer: <strong>{result.correctOption.text}</strong>
+            {t('Correct answer:')} <strong>{result.correctOption.text}</strong>
           </p>
         )}
       </div>
@@ -356,26 +384,27 @@ function Result({ view }: { view: PlayerView }) {
 }
 
 function Final({ view }: { view: PlayerView }) {
+  const { t, locale } = useTranslation();
   const final = view.final;
   if (!final) return null;
   const podium = final.rank <= 3;
   return (
     <Screen className="items-center justify-center text-center">
       {final.rank === 1 && <Confetti pieces={40} />}
-      <p className="font-pixel text-sm text-mist">Race finished</p>
+      <p className="font-pixel text-sm text-mist">{t('Race finished')}</p>
       {podium && <Icon name="trophy" size={9} className="animate-pop text-sun" />}
-      <p className="font-display text-7xl font-bold text-sky-dark">{ordinal(final.rank)}</p>
+      <p className="font-display text-7xl font-bold text-sky-dark">{rank(final.rank, locale)}</p>
       <p className="text-xl">
-        of {final.totalPlayers} {final.totalPlayers === 1 ? 'racer' : 'racers'}
+        {t(final.totalPlayers === 1 ? 'of {count} racer' : 'of {count} racers', { count: final.totalPlayers })}
       </p>
       <div className="game-panel grid w-full grid-cols-2 gap-2 p-4">
         <div>
-          <p className="font-pixel text-lg text-sun-dark">{formatPoints(final.score)}</p>
-          <p className="text-sm text-mist">points</p>
+          <p className="font-pixel text-lg text-sun-dark">{points(final.score, locale)}</p>
+          <p className="text-sm text-mist">{t('points')}</p>
         </div>
         <div>
           <p className="font-pixel text-lg text-sun-dark">{final.correctCount}</p>
-          <p className="text-sm text-mist">correct answers</p>
+          <p className="text-sm text-mist">{t('correct answers')}</p>
         </div>
       </div>
       <ol className="w-full space-y-2 text-left">
@@ -390,12 +419,12 @@ function Final({ view }: { view: PlayerView }) {
             <span className="w-8 font-pixel text-sm text-sun-dark">{player.rank}.</span>
             <Kart kart={player.kart} scale={2} title={false} />
             <span className="flex-1 truncate font-bold">{player.nickname}</span>
-            <span className="font-pixel text-xs">{formatPoints(player.score)}</span>
+            <span className="font-pixel text-xs">{points(player.score, locale)}</span>
           </li>
         ))}
       </ol>
       <Link to="/" className="font-pixel text-xs text-sky underline underline-offset-4">
-        Back to the start
+        {t('Back to the start')}
       </Link>
     </Screen>
   );
@@ -410,6 +439,36 @@ export function PlayerStage({
   onSelect: Select;
   onAnswer: Answer;
 }) {
+  const { t } = useTranslation();
+  const { view } = timed;
+  const announcement =
+    view.phase === 'question' && view.question
+      ? t('Question {number}: {question}', { number: view.questionIndex + 1, question: view.question.text })
+      : view.phase === 'reveal' || view.phase === 'scoreboard'
+        ? t('Results for question {number}', { number: view.questionIndex + 1 })
+        : view.phase === 'final' || (view.phase === 'ended' && view.final)
+          ? t('Race finished')
+          : '';
+  return (
+    <>
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
+      <PlayerStageContent timed={timed} onSelect={onSelect} onAnswer={onAnswer} />
+    </>
+  );
+}
+
+function PlayerStageContent({
+  timed,
+  onSelect,
+  onAnswer,
+}: {
+  timed: Timed<PlayerView>;
+  onSelect: Select;
+  onAnswer: Answer;
+}) {
+  const { t } = useTranslation();
   const { view } = timed;
   switch (view.phase) {
     case 'lobby':
@@ -429,10 +488,10 @@ export function PlayerStage({
       ) : (
         <Screen className="items-center justify-center text-center">
           <Icon name="flag" size={6} className="text-sun" />
-          <p className="font-pixel text-lg">Race cancelled</p>
-          <p className="text-mist">The host ended the race before it started.</p>
+          <p className="font-pixel text-lg">{t('Race cancelled')}</p>
+          <p className="text-mist">{t('The host ended the race before it started.')}</p>
           <Link to="/" className="font-pixel text-xs text-sky underline underline-offset-4">
-            Back to the start
+            {t('Back to the start')}
           </Link>
         </Screen>
       );

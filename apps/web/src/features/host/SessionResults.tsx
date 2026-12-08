@@ -6,12 +6,14 @@ import { Button } from '../../design/Button';
 import { Badge, Heading, Notice, Panel } from '../../design/Panel';
 import { Icon, Kart } from '../../design/sprites/Sprites';
 import { Spinner } from '../../design/Widgets';
-import { useApi } from '../../lib/api';
+import { localizeApiError, useApi } from '../../lib/api';
 import { cx } from '../../lib/cx';
 import { formatDateTime, formatPoints, formatSeconds, percent } from '../../lib/format';
+import { useTranslation } from '../../lib/i18n';
 import { useDeleteSession, useSessionDetail } from '../../lib/queries';
 
 function QuestionBreakdown({ detail, index }: { detail: SessionDetail; index: number }) {
+  const { t } = useTranslation();
   const question = detail.session.questions[index];
   const stat = detail.session.questionStats.find((candidate) => candidate.questionIndex === index);
   const answers: QuestionAnswersRecord | undefined = detail.answers.find(
@@ -21,11 +23,11 @@ function QuestionBreakdown({ detail, index }: { detail: SessionDetail; index: nu
   return (
     <Panel>
       <p className="font-pixel text-[10px] uppercase text-mist">
-        Q{index + 1} · {question.type === 'mc' ? 'Multiple choice' : 'Open question'}
+        Q{index + 1} · {question.type === 'mc' ? t('Multiple choice') : t('Open question')}
       </p>
       <h3 className="mt-2 text-xl font-bold">{question.text}</h3>
       {!stat ? (
-        <p className="mt-3 text-mist">Not played – the race ended before this question.</p>
+        <p className="mt-3 text-mist">{t('Not played – the race ended before this question.')}</p>
       ) : question.type === 'mc' ? (
         <div className="mt-4 grid gap-2">
           {question.options.map((option, optionIndex) => {
@@ -46,7 +48,12 @@ function QuestionBreakdown({ detail, index }: { detail: SessionDetail; index: nu
                   <span className="relative z-10 flex min-h-9 items-center gap-2 break-words px-3 py-1 font-bold text-ink">
                     {option.text}{' '}
                     {correct && (
-                      <Icon name="check" size={1.6} className="shrink-0 text-leaf" title="Correct" />
+                      <Icon
+                        name="check"
+                        size={1.6}
+                        className="shrink-0 text-leaf"
+                        title={t('Correct')}
+                      />
                     )}
                   </span>
                 </div>
@@ -57,8 +64,11 @@ function QuestionBreakdown({ detail, index }: { detail: SessionDetail; index: nu
             );
           })}
           <p className="mt-2 text-sm text-mist">
-            {percent(stat.correctCount ?? 0, stat.answeredCount)}% correct · {stat.answeredCount} answers
-            {stat.avgResponseMs !== null && ` · avg ${formatSeconds(stat.avgResponseMs)}`}
+            {percent(stat.correctCount ?? 0, stat.answeredCount)}% {t('correct')} ·{' '}
+            {stat.answeredCount === 1
+              ? `1 ${t('answer')}`
+              : t('{count} answers', { count: stat.answeredCount })}
+            {stat.avgResponseMs !== null && ` ${t('· avg {time}', { time: formatSeconds(stat.avgResponseMs) })}`}
           </p>
         </div>
       ) : (
@@ -70,10 +80,10 @@ function QuestionBreakdown({ detail, index }: { detail: SessionDetail; index: nu
             >
               <p className="text-sm font-bold text-sky-dark">{answer.nickname}</p>
               <p className="break-words">{answer.text}</p>
-              {answer.hidden && <p className="text-xs text-mist">Hidden on the big screen</p>}
+              {answer.hidden && <p className="text-xs text-mist">{t('Hidden on the big screen')}</p>}
             </li>
           ))}
-          {(answers?.answers.length ?? 0) === 0 && <li className="text-mist">No answers.</li>}
+          {(answers?.answers.length ?? 0) === 0 && <li className="text-mist">{t('No answers.')}</li>}
         </ul>
       )}
     </Panel>
@@ -86,30 +96,41 @@ export function SessionResultsPage() {
   const remove = useDeleteSession();
   const api = useApi();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
 
   if (detail.isPending) return <Spinner />;
   if (detail.isError)
-    return <Notice tone="error">Could not load these results: {detail.error.message}</Notice>;
+    return (
+      <Notice tone="error">
+        {t('Could not load these results: {error}', {
+          error: localizeApiError(detail.error, 'Loading failed.'),
+        })}
+      </Notice>
+    );
   const { session } = detail.data;
 
   return (
     <div className="flex flex-col gap-6">
       <Link to="/host/history" className="inline-flex items-center gap-2 text-mist hover:text-sky">
-        <Icon name="back" size={1.6} /> Past races
+        <Icon name="back" size={1.6} /> {t('Past races')}
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Heading className="text-3xl sm:text-4xl">{session.quizTitle}</Heading>
           <div className="mt-3 flex flex-wrap gap-1">
             <Badge>{formatDateTime(session.startedAt)}</Badge>
-            <Badge>{session.players.length} racers</Badge>
+            <Badge>
+              {session.players.length === 1
+                ? t('1 racer')
+                : t('{count} racers', { count: session.players.length })}
+            </Badge>
             <Badge>
               {session.status === 'completed'
-                ? 'Finished'
+                ? t('Finished')
                 : session.status === 'live'
-                  ? 'Live'
-                  : 'Ended early'}
+                  ? t('Live')
+                  : t('Ended early')}
             </Badge>
           </div>
         </div>
@@ -119,30 +140,30 @@ export function SessionResultsPage() {
             onClick={() => {
               setError(null);
               api.downloadResultsCsv(session.id).catch((downloadError: unknown) => {
-                setError(downloadError instanceof Error ? downloadError.message : 'Download failed.');
+                setError(localizeApiError(downloadError, 'Download failed.'));
               });
             }}
           >
-            Download CSV
+            {t('Download CSV')}
           </Button>
           <Button
             variant="ghost"
             icon="trash"
             disabled={remove.isPending}
             onClick={() => {
-              if (!window.confirm('Delete these race results permanently?')) return;
+              if (!window.confirm(t('Delete these race results permanently?'))) return;
               remove.mutate(session.id, { onSuccess: () => navigate('/host/history') });
             }}
           >
-            Delete
+            {t('Delete')}
           </Button>
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
 
-      <Panel title="Hitlist">
+      <Panel title={t('Hitlist')}>
         {session.players.length === 0 ? (
-          <p className="text-mist">Nobody joined this race.</p>
+          <p className="text-mist">{t('Nobody joined this race.')}</p>
         ) : (
           <ol className="grid gap-2">
             {session.players.map((player) => (
@@ -156,7 +177,11 @@ export function SessionResultsPage() {
                 <span className="w-7 shrink-0 font-pixel text-xs">{player.rank}.</span>
                 <Kart kart={player.kart} scale={1.5} className="shrink-0" title={false} />
                 <span className="min-w-0 flex-1 truncate font-bold sm:text-lg">{player.nickname}</span>
-                <span className="hidden text-sm sm:inline">{player.correctCount} correct</span>
+                <span className="hidden text-sm sm:inline">
+                  {player.correctCount === 1
+                    ? t('1 correct')
+                    : t('{count} correct', { count: player.correctCount })}
+                </span>
                 <span className="w-20 shrink-0 text-right font-pixel text-xs">
                   {formatPoints(player.score)}
                 </span>
@@ -166,7 +191,7 @@ export function SessionResultsPage() {
         )}
       </Panel>
 
-      <h2 className="font-display text-3xl font-bold text-ink">Question by question</h2>
+      <h2 className="font-display text-3xl font-bold text-ink">{t('Question by question')}</h2>
       {session.questions.map((question, index) => (
         <QuestionBreakdown key={question.id} detail={detail.data} index={index} />
       ))}

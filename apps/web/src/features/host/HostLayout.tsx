@@ -6,6 +6,7 @@ import { Notice } from '../../design/Panel';
 import { Logo, Spinner } from '../../design/Widgets';
 import { ThemeSelect } from '../../design/ThemeSelect';
 import { cx } from '../../lib/cx';
+import { useTranslation } from '../../lib/i18n';
 import { RequireHost } from './RequireHost';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -16,19 +17,20 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 function HostChrome() {
   const auth = useAuth();
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="race-header sticky top-0 z-30">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <Link to="/host" aria-label="Dashboard">
+          <Link to="/host" aria-label={t('Dashboard')}>
             <Logo size="sm" />
           </Link>
-          <nav className="flex gap-1" aria-label="Host">
+          <nav className="flex gap-1" aria-label={t('Host')}>
             <NavLink to="/host" end className={navClass}>
-              Quizzes
+              {t('Quizzes')}
             </NavLink>
             <NavLink to="/host/history" className={navClass}>
-              Past races
+              {t('Past races')}
             </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -36,11 +38,11 @@ function HostChrome() {
             <span className="hidden text-sm text-mist sm:inline">{auth.user?.name}</span>
             {auth.mode === 'guest' ? (
               <Link to="/" className={navClass({ isActive: false })}>
-                Home
+                {t('Home')}
               </Link>
             ) : (
               <Button variant="ghost" size="sm" onClick={() => void auth.signOut()}>
-                Sign out
+                {t('Sign out')}
               </Button>
             )}
           </div>
@@ -49,8 +51,9 @@ function HostChrome() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         {auth.mode === 'guest' && (
           <Notice className="mb-6">
-            No account needed. Return in this browser to access your quizzes and results. Clearing site data
-            removes your private host key and access to them.
+            {t(
+              'No account needed. Return in this browser to access your quizzes and results. Clearing site data removes your private host key and access to them.',
+            )}
           </Notice>
         )}
         <Suspense fallback={<Spinner className="min-h-[40vh]" />}>

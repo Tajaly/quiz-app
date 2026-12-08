@@ -37,7 +37,7 @@ describe('ThemeSelect', () => {
   it('uses the preference applied by the pre-paint bootstrap', () => {
     document.documentElement.dataset.theme = 'dark';
     render(<ThemeSelect />);
-    expect(screen.getByRole('combobox')).toHaveValue('dark');
+    expect(screen.getByRole('combobox', { name: 'Colour theme' })).toHaveValue('dark');
   });
 
   it('synchronizes controls and storage changes from other tabs', async () => {
@@ -48,7 +48,7 @@ describe('ThemeSelect', () => {
         <ThemeSelect />
       </>,
     );
-    const [first, second] = screen.getAllByRole('combobox');
+    const [first, second] = screen.getAllByRole('combobox', { name: 'Colour theme' });
     await user.selectOptions(first!, 'dark');
     expect(second).toHaveValue('dark');
 
@@ -88,7 +88,7 @@ describe('ThemeSelect', () => {
         }),
       );
     });
-    expect(screen.getByRole('combobox')).toHaveValue('dark');
+    expect(screen.getByRole('combobox', { name: 'Colour theme' })).toHaveValue('dark');
     act(() => {
       window.dispatchEvent(
         new StorageEvent('storage', {
@@ -98,7 +98,7 @@ describe('ThemeSelect', () => {
         }),
       );
     });
-    expect(screen.getByRole('combobox')).toHaveValue('system');
+    expect(screen.getByRole('combobox', { name: 'Colour theme' })).toHaveValue('system');
   });
 
   it('keeps the control usable and reports a persistence failure', async () => {
@@ -108,7 +108,7 @@ describe('ThemeSelect', () => {
     });
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<ThemeSelect />);
-    await user.selectOptions(screen.getByRole('combobox'), 'dark');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Colour theme' }), 'dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(screen.getByRole('status')).toHaveTextContent('could not be saved');
     expect(warning).toHaveBeenCalledOnce();
@@ -126,7 +126,7 @@ describe('ThemeSelect', () => {
       media.dispatchEvent(new Event('change'));
     });
     expect(meta.content).toBe('#101d2b');
-    await user.selectOptions(screen.getByRole('combobox'), 'light');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Colour theme' }), 'light');
     act(() => media.dispatchEvent(new Event('change')));
     expect(meta.content).toBe('#edf8ff');
     unmount();
