@@ -314,3 +314,7 @@ All pixel art (karts, icons) and all music and sound effects are original and ge
 third-party game assets. Fonts: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and
 [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) (SIL Open Font License), self-hosted via
 Fontsource.
+
+For accessibility reviews, select [Accessibility Expert](.github/agents/accessibility.agent.md) in Copilot Chat.
+The agent comes from [GitHub's Awesome Copilot collection](https://github.com/github/awesome-copilot/blob/ddc1b0bf3722e2e08edf8178bf9a53b7b72f3268/agents/accessibility.agent.md)
+and is [MIT-licensed](.github/agents/accessibility.LICENSE.txt).
