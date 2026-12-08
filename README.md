@@ -222,6 +222,12 @@ To switch an existing Entra deployment to guest hosting, run `azd env set AUTH_M
 
 ### Capacity and cost
 
+Run the app on **exactly one App Service instance**; do not scale out manually or with autoscaling. Live race
+state and the PIN registry are instance-local, so a phone reaching another instance cannot join the race.
+ARR affinity only takes effect after a client's first request and does not solve this. Supporting multiple
+instances would require shared live race state and PIN storage, plus cross-instance Socket.IO coordination
+(for example, Redis with the Socket.IO Redis adapter or Azure Web PubSub for Socket.IO).
+
 A race holds up to **400 players**, which leaves room for 300 racers plus phones that join a second time.
 Every phone keeps a WebSocket open, so the default plan is **P0v3** (1 vCPU, 4 GB RAM): Premium plans have no
 WebSocket connection limit, whereas Basic plans (B1–B3) allow at most 350 concurrent WebSockets per instance.
