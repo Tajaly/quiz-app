@@ -6,3 +6,6 @@ playwright-report
 test-results
 package-lock.json
 .azure
+
+# Keep the vendored agent identical to its upstream source.
+.github/agents/accessibility.agent.md
